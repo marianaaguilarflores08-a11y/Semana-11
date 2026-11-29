@@ -1,0 +1,538 @@
+---
+title: "REGRESION  LINEAL SIMPLE Y PRUEBA T"
+format: html
+editor: visual
+---
+
+## Cargar e instalar paquetes
+
+```{r}
+install.packages("car")
+```
+
+```{r}
+library(tidyverse)
+library(here)
+library(rio)
+library(gtsummary)
+library(car)
+```
+
+## Cargar base de datos
+
+```{r}
+data_diabetes <- rio::import(file.choose())
+```
+
+# 1. Regresión lineal simple
+
+La regresión lineal simple es un método estadístico que permite evaluar la asociación entre una variable dependiente (Y) y una variable independiente (X). En este ejercicio se analizará la relación entre el índice de masa corporal (IMC) y el nivel de glucosa a las 2 horas en los pacientes.
+
+**¿Existe una asociación entre el índice de masa corporal (IMC) y el nivel de glucosa a las 2 horas en los pacientes?**
+
+## 1.1 El problema en este ejercicio
+
+La variable dependiente (Y) de interés para este ejercicio es el nivel de glucosa a las 2 horas (glucosa_2h), mientras que la variable independiente (X) es el índice de masa corporal (imc).
+
+Evaluaremos la distribución de la variable glucosa y su comportamiento mediante un histograma.
+
+```{r}
+data_diabetes |>
+  ggplot(aes(x = glucosa_2h)) +
+  geom_histogram(
+    fill = "pink",
+    color = "white",
+    bins = 30
+  ) +
+  labs(
+    y = "Frecuencia",
+    x = "Glucosa a las 2 horas"
+  ) +
+  geom_vline(
+    xintercept = mean(data_diabetes$glucosa_2h, na.rm = TRUE),
+    color = "darkred",
+    linewidth = 1.5
+  )
+```
+
+Se observa una mayor concentración de valores aproximadamente entre 90 y 140, con una ligera asimetría hacia la derecha. La línea roja vertical representa la media de los niveles de glucosa, permitiendo identificar el promedio de la variable estudiada.
+
+```{r}
+mean(data_diabetes$glucosa_2h, na.rm = TRUE)
+```
+
+Una observación importante a partir del histograma y del promedio (121.87 mg/dL) es que existe una variación considerable entre los valores de glucosa a las 2 horas de los individuos evaluados.
+
+Podemos hipotetizar que otras variables predictoras podrían influir en esta variación, por ejemplo, el índice de masa corporal (IMC).
+
+Por ello, evaluaremos mediante una regresión lineal simple la asociación entre el IMC y los niveles de glucosa a las 2 horas.
+
+## 1.2 Notación en el método de regresión lineal simple
+
+El método de regresión lineal simple permite encontrar la línea que mejor se ajusta a la relación entre los niveles de glucosa a las 2 horas (variable dependiente Y) y el índice de masa corporal (IMC), considerado como variable independiente X, tal como se muestra en la siguiente figura.
+
+```{r}
+# Preparar los datos de diabetes limpio
+datos <- data_diabetes
+
+# Convertir el IMC a variable numerica
+datos$imc <- as.numeric(
+  gsub(",", ".", datos$imc)
+)
+
+# Eliminar registros sin valores validos
+datos <- datos |>
+  dplyr::filter(
+    is.finite(imc),
+    is.finite(glucosa_2h)
+  )
+
+# Grafico de dispersion
+plot(glucosa_2h ~ imc,
+     data = datos,
+     col = "pink",
+     ylab = "Glucosa a las 2 horas (mg/dL)",
+     xlab = "Indice de masa corporal (IMC)",
+     las = 1,
+     pch = 20,
+     font.lab = 2,
+     font.axis = 2)
+
+# Agregar linea de regresion lineal
+abline(lm(glucosa_2h ~ imc,
+          data = datos),
+       lwd = 2,
+       col = "deeppink4")
+```
+
+El gráfico de dispersión permite visualizar la relación entre el índice de masa corporal (IMC) y los niveles de glucosa a las 2 horas. Cada punto rosado representa una observación de la base de datos, mientras que la línea fucsia representa el ajuste de regresión lineal simple. Esta representación permite explorar si existe una tendencia lineal entre ambas variables.
+
+Variable independiente (X): Índice de masa corporal (IMC). Variable dependiente (Y): Glucosa a las 2 horas (mg/dL).
+
+### Ecuación del modelo de regresión lineal simple
+
+La siguiente ecuación describe un modelo de regresión lineal simple para analizar la relación entre el índice de masa corporal (IMC) y los niveles de glucosa a las 2 horas en los pacientes de la base de datos Diabetes Limpio.
+
+![](images/clipboard-359522822.jpeg){width="149"}
+
+Cuando ajustamos un modelo de regresión lineal simple a nuestra base de datos Diabetes Limpio, buscamos estimar la relación entre el índice de masa corporal (IMC), que representa la variable independiente (X), y los niveles de glucosa a las 2 horas, que corresponden a la variable dependiente (Y).
+
+El intercepto (β₀) representa el valor esperado de glucosa a las 2 horas cuando el IMC es igual a cero, aunque este valor no tiene una interpretación clínica directa.
+
+La pendiente (β₁) representa el cambio promedio esperado en los niveles de glucosa a las 2 horas por cada unidad de incremento en el IMC.
+
+Finalmente, el término de error (ε) representa la variabilidad de los niveles de glucosa que no puede ser explicada por el IMC.
+
+## 1.3 Ajustando el modelo de regresión lineal simple para nuestro problema
+
+En R usamos la función lm() para ajustar un modelo de regresión lineal simple. La función lm significa “linear model” (modelo lineal).
+
+Dentro de esta función indicamos la variable dependiente (Y), que corresponde a los niveles de glucosa a las 2 horas, y la variable independiente (X), que corresponde al índice de masa corporal (IMC).
+
+La estructura utilizada es lm(Y \~ X, data = mis_datos).
+
+En nuestra base de datos Diabetes Limpio, buscamos determinar la relación entre el IMC y los niveles de glucosa a las 2 horas.
+
+**Ajustando el modelo para nuestros datos:** Primero convertimos el IMC a numérico
+
+```{r}
+data_diabetes$imc_num <- as.numeric(
+  gsub(",", ".", data_diabetes$imc)
+)
+
+modelo_ejemplo <- lm(
+  glucosa_2h ~ imc_num,
+  data = data_diabetes
+)
+```
+
+Para visualizar los resultados del modelo de regresión lineal simple, utilizamos la función summary(), indicando dentro de ella el objeto modelo_ejemplo.
+
+```{r}
+summary(modelo_ejemplo)
+```
+
+**Intercepto (β₀ = 88.5775):** Representa el nivel estimado de glucosa cuando el IMC es igual a cero. Sin embargo, este valor no tiene una interpretación clínica directa.
+
+**Pendiente (β₁ = 1.0280):** Por cada unidad que aumenta el IMC, los niveles de glucosa a las 2 horas aumentan, en promedio, 1.028 mg/dL.
+
+**Valor p = 1.04 × 10⁻¹⁰:** Al ser menor que 0.05, indica que existe una asociación estadísticamente significativa entre el IMC y la glucosa a las 2 horas.
+
+**Coeficiente de determinación (R² = 0.05418):** El IMC explica aproximadamente el 5.42 % de la variabilidad de los niveles de glucosa a las 2 horas. El 94.58 % restante no es explicado por este modelo.
+
+**Tamaño de muestra:** Se analizaron 752 observaciones válidas y se excluyeron 16 por presentar datos faltantes.
+
+**Conclusión: Existe una asociación positiva y estadísticamente significativa entre el IMC y la glucosa a las 2 horas. Sin embargo, el modelo presenta una baja capacidad explicativa, por lo que otros factores también podrían estar relacionados con los niveles de glucosa.**
+
+Ecuación de regresión obtenida
+
+![](images/clipboard-2481900902.jpeg){width="206"}
+
+Donde Y representa la glucosa a las 2 horas (mg/dL) y X representa el índice de masa corporal (IMC).
+
+## 1.4 Interpretando los resultados
+
+Según tu base de datos Diabetes Limpio, vamos a desarrollar esta sección siguiendo el mismo orden de tu doctora, pero utilizando tus resultados de regresión lineal entre el IMC y la glucosa a las 2 horas.
+
+```{r}
+summary(modelo_ejemplo)$coef
+```
+
+Este código mostrará los coeficientes estimados, errores estándar, valores t y valores p
+
+#### Interpretación de los coeficientes
+
+La sección Coefficients del resultado muestra las estimaciones y las pruebas de hipótesis correspondientes al intercepto (β₀) y al coeficiente del índice de masa corporal (IMC), denominado pendiente (β₁).
+
+En esta sección, la columna Estimate presenta los coeficientes estimados del modelo de regresión lineal simple.
+
+En nuestra base de datos Diabetes Limpio, el modelo presenta un intercepto de 88.5775 y una pendiente de 1.0280.
+
+Esto significa que, por cada unidad adicional del índice de masa corporal (IMC), los niveles de glucosa a las 2 horas aumentan en promedio 1.0280 mg/dL.
+
+El intercepto de 88.5775 representa el nivel estimado de glucosa cuando el IMC es igual a cero, aunque este valor no tiene una interpretación clínica directa.
+
+#### Interpretación del valor p
+
+La tabla de coeficientes también presenta el error estándar de cada estimación, el valor t y su correspondiente valor p.
+
+En nuestro modelo, el coeficiente del IMC presenta un valor t de 6.555 y un valor p de 1.04 × 10⁻¹⁰.
+
+Como el valor p es menor que 0.05, rechazamos la hipótesis nula que establece que la pendiente es igual a cero.
+
+Por lo tanto, existe una asociación positiva y estadísticamente significativa entre el índice de masa corporal y los niveles de glucosa a las 2 horas.
+
+```{r}
+summary(modelo_ejemplo)$r.squared
+```
+
+Existe una relación significativa entre el IMC y la glucosa, pero es débil.
+
+Esto significa que el IMC por sí solo no explica adecuadamente los niveles de glucosa y que existen otros factores que pueden influir.
+
+Importante: estos resultados muestran una asociación, no demuestran que el aumento del IMC cause directamente el aumento de la glucosa.
+
+## 1.5 ¿Cómo reportar los resultados del ajuste del modelo de regresión lineal simple?
+
+Se empleó un modelo de regresión lineal simple para evaluar la asociación entre los niveles de glucosa a las 2 horas (mg/dL) y el índice de masa corporal (IMC), utilizando la base de datos de diabetes con 752 observaciones completas.
+
+Los resultados mostraron que el 5.42 % de la variabilidad de los niveles de glucosa a las 2 horas es explicada por el IMC (R² = 0.05418).
+
+Se encontró una asociación positiva y estadísticamente significativa entre el IMC y los niveles de glucosa a las 2 horas (β = 1.028; p \< 0.001).
+
+En promedio, por cada incremento de una unidad en el IMC (kg/m²), los niveles de glucosa a las 2 horas aumentan aproximadamente 1.028 mg/dL.
+
+Se concluye que existe una asociación positiva significativa entre ambas variables; sin embargo, la capacidad explicativa del modelo es baja, por lo que otros factores podrían influir en los niveles de glucosa.
+
+```{r}
+library(gtsummary)
+
+theme_gtsummary_language("es")
+
+tabla_reporte <- modelo_ejemplo |>
+  tbl_regression(
+    intercept = TRUE,
+    estimate_fun = function(x) style_sigfig(x, digits = 4),
+    pvalue_fun = function(x) style_pvalue(x, digits = 3),
+    label = list(
+      imc_num ~ "Índice de masa corporal (IMC)"
+    )
+  ) |>
+  modify_caption(
+    "Regresión lineal de la glucosa a las 2 horas (mg/dL) en función del IMC"
+  )
+
+tabla_reporte
+
+```
+
+# 2 Prueba t de Student para muestras independientes
+
+Queremos determinar si el promedio de glucosa a las 2 horas (mg/dL) es significativamente diferente entre varones y mujeres de nuestra base de datos de diabetes. En esta situación, tenemos dos grupos independientes: varones y mujeres.
+
+## 2.1 ¿Cuándo usar la prueba t de Student para muestras independientes?
+
+- Cuando los datos de glucosa a las 2 horas de ambos grupos presentan una distribución aproximadamente normal. Esto puede evaluarse mediante la prueba de Shapiro-Wilk.
+
+- Cuando las observaciones son independientes. Si las varianzas son iguales, se utiliza la prueba t de Student clásica; si son diferentes, se utiliza la prueba t de Welch.
+
+**Hipótesis nula (H0):** No existe diferencia entre las medias de glucosa a las 2 horas de varones y mujeres.
+
+![](images/clipboard-1432779379.jpeg){width="128"}
+
+**Hipótesis alternativa (H1):** Existe diferencia entre las medias de glucosa a las 2 horas de varones y mujeres.
+
+![](images/clipboard-1108424507.jpeg){width="124"}
+
+## 2.2 Sobre los datos para esta práctica
+
+La base de datos data_diabetes contiene información sobre el índice de masa corporal (IMC), la glucosa a las 2 horas (mg/dL) y otras variables relacionadas con la diabetes. Para esta práctica se compararán los niveles de glucosa a las 2 horas entre varones y mujeres, siempre que la base contenga la variable sexo.
+
+## 2.3 Resumen y visualización
+
+Antes de realizar la prueba t de Student, es importante conocer la distribución de los datos e identificar valores perdidos o atípicos.
+
+```{r}
+library(dplyr)
+
+data_diabetes |>
+  group_by(diagnostico) |>
+  summarise(
+    count = n(),
+    mean = mean(glucosa_2h, na.rm = TRUE),
+    sd = sd(glucosa_2h, na.rm = TRUE)
+  )
+```
+
+```{r}
+names(data_diabetes)
+```
+
+Se analizaron 768 pacientes, de los cuales 268 fueron diabéticos y 500 no diabéticos. Los pacientes diabéticos presentaron un promedio de glucosa a las 2 horas de 142.32 mg/dL, con una desviación estándar de 29.60 mg/dL, mientras que los pacientes no diabéticos presentaron un promedio de 110.64 mg/dL, con una desviación estándar de 24.78 mg/dL. Se observa que los pacientes diabéticos presentan niveles promedio de glucosa superiores en **31.68 mg/dL** respecto a los pacientes no diabéticos.
+
+Visualización:
+
+```{r}
+library(dplyr)
+library(ggplot2)
+
+data_diabetes |>
+  filter(!is.na(diagnostico) & !is.na(glucosa_2h)) |>
+  ggplot(aes(y = glucosa_2h, x = diagnostico)) +
+  geom_boxplot() +
+  labs(
+    y = "Glucosa a las 2 horas (mg/dL)",
+    x = "Diagnóstico"
+  )
+```
+
+#### Interpretación del gráfico de cajas (Boxplot)
+
+El gráfico muestra que los pacientes diabéticos presentan niveles de glucosa a las 2 horas más elevados que los pacientes no diabéticos. Los pacientes diabéticos tienen una mediana aproximada de 140 mg/dL, mientras que los no diabéticos presentan una mediana cercana a 105 mg/dL. Además, se observa una mayor dispersión de los valores de glucosa en el grupo diabético y la presencia de valores atípicos en el grupo no diabético.
+
+## 2.4 Pruebas preliminares para evaluar los supuestos de la prueba t de Student
+
+Supuesto 1: Prueba de normalidad de Shapiro-Wilk
+
+1\. Para pacientes diabéticos
+
+Para esto, usamos la prueba de Shapiro-wilk.
+
+```{r}
+data_diabetes |>
+  filter(diagnostico == "Diabético", !is.na(glucosa_2h)) |>
+  summarise(shapiro = list(shapiro.test(glucosa_2h))) |>
+  pull(shapiro)
+```
+
+2\. Para pacientes no diabéticos
+
+```{r}
+data_diabetes |>
+  filter(diagnostico == "No diabético", !is.na(glucosa_2h)) |>
+  summarise(shapiro = list(shapiro.test(glucosa_2h))) |>
+  pull(shapiro)
+```
+
+**Para pacientes diabéticos** W = 0.97425 p-valor = 9.784e-05 = 0.00009784
+
+Como el p-valor es menor que el nivel de significancia α = 0.05, se rechaza H₀.
+
+Conclusión: Los valores de glucosa a las 2 horas en pacientes diabéticos no siguen una distribución normal.
+
+**Para pacientes no diabéticos** W = 0.97454 p-valor = 1.318e-07 = 0.0000001318
+
+Como el p-valor es menor que el nivel de significancia α = 0.05, se rechaza H₀.
+
+Conclusión: Los valores de glucosa a las 2 horas en pacientes no diabéticos no siguen una distribución normal.
+
+Conclusión general: Ambos grupos presentan valores p menores a 0.05, por lo que no cumplen el supuesto de normalidad según la prueba de Shapiro-Wilk
+
+2: igualdad de varianzas.
+
+Como ambos grupos presentan desviaciones de la normalidad, es preferible utilizar la prueba de Levene:
+
+```{r}
+library(car)
+
+leveneTest(glucosa_2h ~ diagnostico,
+           data = data_diabetes)
+```
+
+El valor p de la prueba de Levene es p = 0.000001752, menor que el nivel de significancia α = 0.05. En conclusión, existe una diferencia estadísticamente significativa entre las varianzas de glucosa a las 2 horas de los pacientes diabéticos y no diabéticos. Por lo tanto, se rechaza H₀ y se acepta H₁, concluyendo que las varianzas no son homogéneas. En consecuencia, podemos utilizar la prueba t de Student con corrección de Welch, que no asume igualdad de varianzas.
+
+## 2.5 Realizamos la prueba t de Welch para nuestros datos
+
+```{r}
+t.test(glucosa_2h ~ diagnostico,
+       data = data_diabetes,
+       var.equal = FALSE)
+```
+
+El valor p de la prueba t de Welch es menor que 2.2 × 10⁻¹⁶, lo cual es menor que el nivel de significancia α = 0.05.
+
+Por lo tanto, se rechaza la hipótesis nula y podemos concluir que el promedio de glucosa a las 2 horas en pacientes diabéticos (142.32 mg/dL) es significativamente diferente y mayor que en pacientes no diabéticos (110.64 mg/dL).
+
+# 3. Análisis de Varianza (ANOVA)
+
+El análisis de varianza (ANOVA), específicamente el ANOVA de una vía, es una prueba estadística que permite comparar las medias de una variable cuantitativa entre diferentes grupos definidos por una variable cualitativa.
+
+En este ejercicio, evaluamos si los niveles promedio de glucosa a las 2 horas (mg/dL) presentan diferencias significativas según el nivel de glucosa de los pacientes, utilizando la base de datos data_diabetes.
+
+## 3.1 ¿Cuándo usar el ANOVA de una vía?
+
+- Las observaciones deben obtenerse de forma independiente y, preferentemente, mediante un muestreo aleatorio.
+- Los datos de la variable cuantitativa deben distribuirse aproximadamente de manera normal dentro de cada grupo.
+- Las varianzas de los grupos deben ser homogéneas. Para verificar este supuesto se puede utilizar la prueba de Levene.
+- Hipótesis nula (H0): No existen diferencias significativas entre las medias de glucosa a las 2 horas de los diferentes grupos.
+- Hipótesis alternativa (H1): Al menos uno de los grupos presenta una media de glucosa significativamente diferente.
+
+## 3.2 Sobre los datos para esta práctica
+
+La base de datos data_diabetes contiene información de 768 pacientes, incluyendo variables como glucosa a las 2 horas, presión sanguínea, insulina, índice de masa corporal (IMC), edad, antecedentes de diabetes y diagnóstico.
+
+Para este análisis utilizaremos:
+
+- Variable cuantitativa: Glucosa a las 2 horas (glucosa_2h).
+- Variable cualitativa: Nivel de glucosa (nivel_glucosa).
+
+El objetivo es determinar si existen diferencias estadísticamente significativas en los valores promedio de glucosa entre las categorías del nivel de glucosa.
+
+## 3.3 Resumen y visualización
+
+Resumen
+
+Antes de realizar la prueba ANOVA, es importante conocer la distribución de los datos, calcular las medidas descriptivas e identificar posibles valores atípicos.
+
+Para ello, calcularemos el número de observaciones, la media, la desviación estándar, el valor mínimo y el valor máximo de glucosa a las 2 horas según el nivel de glucosa.
+
+```{r}
+library(dplyr)
+
+data_diabetes |>
+  filter(!is.na(nivel_glucosa),
+         !is.na(glucosa_2h)) |>
+  group_by(nivel_glucosa) |>
+  summarise(
+    count = n(),
+    mean = mean(glucosa_2h),
+    sd = sd(glucosa_2h),
+    min = min(glucosa_2h),
+    max = max(glucosa_2h)
+  )
+```
+
+Los resultados muestran que los pacientes con diabetes probable presentan el promedio más elevado de glucosa a las 2 horas (153.03 mg/dL), seguidos de los pacientes con prediabetes (112.08 mg/dL) y aquellos con niveles normales (86.91 mg/dL).
+
+Asimismo, el grupo con diabetes probable presenta mayor dispersión de los datos, con una desviación estándar de 20.63, mientras que los grupos de prediabetes y normal presentan menor variabilidad.
+
+Por lo tanto, se observan diferencias descriptivas en los niveles de glucosa entre los tres grupos, coherentes con los criterios utilizados para clasificarlos.
+
+Visualizacion
+
+```{r}
+library(ggplot2)
+library(dplyr)
+
+data_diabetes |>
+  filter(!is.na(nivel_glucosa) &
+           !is.na(glucosa_2h)) |>
+  ggplot(aes(y = glucosa_2h,
+             x = nivel_glucosa)) +
+  geom_boxplot() +
+  labs(
+    y = "Glucosa a las 2 horas (mg/dL)",
+    x = "Nivel de glucosa"
+  )
+```
+
+El diagrama de cajas muestra que los pacientes con diabetes probable presentan los valores más elevados de glucosa a las 2 horas, con una media de 153.03 mg/dL, seguidos de los pacientes con prediabetes, con 112.08 mg/dL, y los pacientes normales, con 86.91 mg/dL.
+
+Asimismo, se observa una mayor dispersión de los datos en el grupo de diabetes probable y la presencia de valores atípicos en el grupo normal.
+
+Por lo tanto, se evidencian diferencias descriptivas en los niveles de glucosa entre los tres grupos evaluados.
+
+## 3.4 Pruebas preliminares para evaluar los supuestos del ANOVA
+
+```{r}
+data_diabetes <- data_diabetes |>
+  filter(!is.na(nivel_glucosa),
+         !is.na(glucosa_2h)) |>
+  mutate(nivel_glucosa = as.factor(nivel_glucosa))
+```
+
+Supuesto 1: Prueba de normalidad de Shapiro-Wilk
+
+```{r}
+data_diabetes |>
+  filter(nivel_glucosa == "Diabetes probable") |>
+  summarise(shapiro = list(shapiro.test(glucosa_2h))) |>
+  pull(shapiro)
+```
+
+Prueba: Shapiro-Wilk Valor p = 7.341436e-11 Interpretación: p \< 0.05, por lo tanto, los datos no presentan distribución normal.
+
+Grupo 2: Normal
+
+```{r}
+data_diabetes |>
+  filter(nivel_glucosa == "Normal") |>
+  summarise(shapiro = list(shapiro.test(glucosa_2h))) |>
+  pull(shapiro)
+```
+
+Prediabetes
+
+```{r}
+data_diabetes |>
+  filter(nivel_glucosa == "Prediabetes") |>
+  summarise(shapiro = list(shapiro.test(glucosa_2h))) |>
+  pull(shapiro)
+```
+
+Supuesto 2: Homogeneidad de varianzas
+
+Se utiliza rueba de Levene para comparar las varianzas de glucosa entre los tres grupos: Normal, Prediabetes y Diabetes probable.
+
+```{r}
+library(car)
+
+leveneTest(glucosa_2h ~ nivel_glucosa,
+           data = data_diabetes)
+```
+
+Con un estadístico de prueba F = 113.58 y un valor p = 2.2 × 10⁻¹⁶ \< 0.05, se evidencia que las varianzas de las muestras son significativamente diferentes (no son iguales).
+
+Por lo tanto, se rechaza la hipótesis nula y se concluye que no se cumple el supuesto de homogeneidad de varianzas entre los grupos Normal, Prediabetes y Diabetes probable.
+
+## 3.5 Realizamos la prueba de ANOVA de una vía para nuestros datos
+
+```{r}
+res_anova <- aov(glucosa_2h ~ nivel_glucosa, data = data_diabetes)
+```
+
+```{r}
+summary(res_anova)
+```
+
+Interpretando los resultados
+
+Los resultados anteriores muestran diferencias entre los niveles de glucosa, pero necesitamos el valor p del ANOVA para redactar su interpretación exacta.
+
+Importante: Las pruebas de Shapiro-Wilk y Levene dieron p \< 0.05, no se cumplen los supuestos del ANOVA clásico.
+
+Para comparar las medias, es preferible utilizar ANOVA de Welch:
+
+```{r}
+oneway.test(glucosa_2h ~ nivel_glucosa,
+            data = data_diabetes,
+            var.equal = FALSE)
+```
+
+Interpretación de los resultados
+
+Con un estadístico de prueba F = 1174.3 y un valor p \< 2.2 × 10⁻¹⁶ \< 0.05, se rechaza la hipótesis nula (H0) y se acepta la hipótesis alternativa (H1).
+
+Por lo tanto, existen diferencias estadísticamente significativas entre las medias de glucosa de al menos dos de los tres grupos: Normal, Prediabetes y Diabetes probable.
+
+Se concluye que los niveles promedio de glucosa no son iguales entre todos los grupos evaluados.
